@@ -1,25 +1,64 @@
+
+// ================= DATA =================
 let products = JSON.parse(localStorage.getItem("products")) || [];
 let cart = [];
 let report = JSON.parse(localStorage.getItem("report")) || [];
+let selectedProduct = null;
 
-/* ================= PRODUCT ================= */
+// ================= DOM READY FIX =================
+window.onload = function(){
+
+  // Name → Price focus
+  document.getElementById("name").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+      e.preventDefault();
+      document.getElementById("price").focus();
+    }
+  });
+
+  // Price → Add product
+  document.getElementById("price").addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+      e.preventDefault();
+      addProduct();
+    }
+  });
+
+};
+
+// ================= GLOBAL ENTER (FAST BILLING) =================
+document.addEventListener("keydown", function(e){
+  if(e.key === "Enter"){
+    if(selectedProduct){
+      addToCart(selectedProduct);
+    }
+  }
+});
+
+
+// ================= PRODUCT =================
 
 function addProduct(){
   let name = document.getElementById("name").value.trim();
-  let price = Number(document.getElementById("price").value);
+  let price = document.getElementById("price").value.trim();
 
-  if(!name || !price) return alert("Fill fields");
+  if(!name || !price){
+    alert("Fill all fields");
+    return;
+  }
 
   products.push({name, price});
   localStorage.setItem("products", JSON.stringify(products));
 
   document.getElementById("name").value="";
   document.getElementById("price").value="";
+  document.getElementById("name").focus();
+
   renderProducts(products);
 }
 
-function deleteProduct(i){
-  products.splice(i,1);
+function deleteProduct(index){
+  products.splice(index,1);
   localStorage.setItem("products", JSON.stringify(products));
   renderProducts(products);
 }
@@ -40,74 +79,68 @@ function toggleProducts(){
 
 function renderProducts(list){
   let ul = document.getElementById("productList");
-  ul.innerHTML="";
+  ul.innerHTML = "";
 
   list.forEach((p)=>{
-    let index = products.findIndex(x=>x.name===p.name && x.price===p.price);
+    let realIndex = products.findIndex(item =>
+      item.name === p.name && item.price == p.price
+    );
 
     let li = document.createElement("li");
     li.className="list-group-item d-flex justify-content-between";
 
-    li.innerHTML=`
+    li.innerHTML = `
       ${p.name} - Rs ${p.price}
       <div>
         <button class="btn btn-sm btn-success">Add</button>
-        <button class="btn btn-sm btn-danger">X</button>
+        <button class="btn btn-sm btn-danger">Delete</button>
       </div>
     `;
 
     let btns = li.querySelectorAll("button");
 
-    btns[0].onclick=()=> addToCart(p);
-    btns[1].onclick=()=> deleteProduct(index);
+    // SELECT + ADD
+    btns[0].onclick = ()=>{
+      selectedProduct = p;
+      addToCart(p);
+    };
+
+    // DELETE
+    btns[1].onclick = ()=> deleteProduct(realIndex);
 
     ul.appendChild(li);
   });
 }
 
-/* ================= CART ================= */
+
+// ================= CART =================
 
 function addToCart(product){
-  let found = cart.find(item => item.name === product.name);
-
-  if(found){
-    found.qty++;
-  } else {
-    cart.push({...product, qty:1});
-  }
-
+  cart.push(product);
   renderCart();
 }
 
 function renderCart(){
   let ul = document.getElementById("cart");
-  ul.innerHTML="";
+  ul.innerHTML = "";
+
   let total = 0;
 
   cart.forEach((item,i)=>{
-    total += item.price * item.qty;
+    total += Number(item.price);
 
     let li = document.createElement("li");
-    li.className="list-group-item";
+    li.className="list-group-item d-flex justify-content-between";
 
-    li.innerHTML=`
-      <div class="d-flex justify-content-between">
-        <div>
-          ${item.name} (x${item.qty}) - Rs ${item.price * item.qty}
-        </div>
-        <div>
-          <button class="btn btn-sm btn-success">+</button>
-          <button class="btn btn-sm btn-warning">-</button>
-          <button class="btn btn-sm btn-danger">X</button>
-        </div>
-      </div>
+    li.innerHTML = `
+      ${item.name} - Rs ${item.price}
+      <button class="btn btn-sm btn-danger">X</button>
     `;
 
-    let btns = li.querySelectorAll("button");
-
-    btns[0].onclick=()=>{ item.qty++; renderCart(); };
-    btns[1].onclick=()=>{ item.qty--; if(item.qty<=0) cart.splice(i,1); renderCart(); };
-    btns[2].onclick=()=>{ cart.splice(i,1); renderCart(); };
+    li.querySelector("button").onclick = ()=>{
+      cart.splice(i,1);
+      renderCart();
+    };
 
     ul.appendChild(li);
   });
@@ -116,68 +149,62 @@ function renderCart(){
 }
 
 function clearCart(){
-  cart=[];
+  cart = [];
   renderCart();
 }
 
-/* ================= REPORT ================= */
+
+// ================= REPORT =================
 
 function addSummary(){
-  if(cart.length===0) return alert("Cart empty");
+  if(cart.length === 0){
+    alert("Cart empty");
+    return;
+  }
 
-  let total = cart.reduce((sum,i)=> sum + i.price*i.qty, 0);
+  let total = cart.reduce((sum,item)=> sum + Number(item.price), 0);
 
   report.push({
-    date:new Date().toLocaleString(),
+    date: new Date().toLocaleString(),
     total
   });
 
   localStorage.setItem("report", JSON.stringify(report));
+
   renderReport();
   clearCart();
 }
 
+function deleteReport(index){
+  report.splice(index,1);
+  localStorage.setItem("report", JSON.stringify(report));
+  renderReport();
+}
+
 function renderReport(){
-  let ul=document.getElementById("report");
-  ul.innerHTML="";
+  let ul = document.getElementById("report");
+  ul.innerHTML = "";
 
   report.forEach((r,i)=>{
-    let li=document.createElement("li");
+    let li = document.createElement("li");
     li.className="list-group-item d-flex justify-content-between";
 
-    li.innerHTML=`
-      ${r.date} - Rs ${r.total}
-      <button class="btn btn-sm btn-danger">X</button>
+    li.innerHTML = `
+      <div>
+        🕒 ${r.date}<br>
+        💰 Rs ${r.total}
+      </div>
+      <button class="btn btn-sm btn-danger">Delete</button>
     `;
 
-    li.querySelector("button").onclick=()=>{
-      report.splice(i,1);
-      localStorage.setItem("report", JSON.stringify(report));
-      renderReport();
-    };
+    li.querySelector("button").onclick = ()=> deleteReport(i);
 
     ul.appendChild(li);
   });
 }
 
-/* ================= PRINT ================= */
 
-function printBill(){
-  let text="----- BILL -----\n";
+// ================= INIT =================
 
-  cart.forEach(item=>{
-    text += `${item.name} x${item.qty} = Rs ${item.price*item.qty}\n`;
-  });
-
-  let total = cart.reduce((s,i)=>s+i.price*i.qty,0);
-
-  text += "\nTotal: Rs "+total;
-
-  let win = window.open();
-  win.document.write("<pre>"+text+"</pre>");
-  win.print();
-}
-
-/* INIT */
 renderProducts(products);
 renderReport();
